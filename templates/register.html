@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block title %}Register{% endblock %}
+
+{% block content %}
+<div class="auth-container">
+    <h2>Create Account</h2>
+    <form action="{{ url_for('register') }}" method="POST">
+        <div class="form-group">
+            <label for="username">Username</label>
+            <input type="text" id="username" name="username" required autocomplete="username" placeholder="CyberNinja99">
+        </div>
+        
+        <div class="form-group">
+            <label for="email">Email Address</label>
+            <input type="email" id="email" name="email" required autocomplete="email" placeholder="ninja@secure.com">
+        </div>
+        
+        <div class="form-group">
+            <label for="password">Password</label>
+            <input type="password" id="password" name="password" required autocomplete="new-password" placeholder="••••••••" oninput="checkStrength()">
+            
+            <div id="strength-bg" style="width: 100%; height: 5px; background: #333; margin-top: 5px; border-radius: 3px;">
+                <div id="strength-meter" style="width: 0%; height: 100%; border-radius: 3px; transition: width 0.3s, background 0.3s;"></div>
+            </div>
+            <small id="strength-text" style="color: #aaa; margin-top: 5px; display: block;"></small>
+        </div>
+        
+        <button type="submit" id="submit-btn" class="btn btn-primary btn-block" style="padding: 1rem; margin-top: 1rem; font-size: 1.1rem;" disabled>Secure Register</button>
+        
+        <span class="form-text mt-3 text-center d-block">
+            Already have an account? <a href="{{ url_for('login') }}">Log in here</a>
+        </span>
+    </form>
+</div>
+
+<script>
+function checkStrength() {
+    let pwd = document.getElementById('password').value;
+    let strength = 0;
+    
+    if (pwd.length >= 8) strength += 25;
+    if (pwd.match(/[a-z]+/)) strength += 25;
+    if (pwd.match(/[A-Z]+/)) strength += 25;
+    if (pwd.match(/[0-9]+/)) strength += 25;
+    if (pwd.match(/[$@#&!]+/)) strength += 25;
+
+    let meter = document.getElementById('strength-meter');
+    let text = document.getElementById('strength-text');
+    let btn = document.getElementById('submit-btn');
+
+    if (pwd.length === 0) {
+        meter.style.width = '0%';
+        text.innerText = '';
+        btn.disabled = true;
+    } else if (strength <= 50) {
+        meter.style.width = '33%';
+        meter.style.background = '#ff4d4d'; // Red
+        text.innerText = 'Weak - Needs uppercase, numbers, or symbols';
+        btn.disabled = true;
+    } else if (strength <= 75) {
+        meter.style.width = '66%';
+        meter.style.background = '#ffcc00'; // Yellow
+        text.innerText = 'Medium - Good, but could be stronger';
+        btn.disabled = false;
+    } else {
+        meter.style.width = '100%';
+        meter.style.background = '#00ffcc'; // Green/Cyan
+        text.innerText = 'Strong - Great password!';
+        btn.disabled = false;
+    }
+}
+</script>
+{% endblock %}

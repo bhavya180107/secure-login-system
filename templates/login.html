@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}Login{% endblock %}
+
+{% block content %}
+<div class="auth-container">
+    <h2>Secure Login</h2>
+    <form action="{{ url_for('login') }}" method="POST">
+        <div class="form-group">
+            <label for="username">Username</label>
+            <input type="text" id="username" name="username" required autocomplete="username" placeholder="CyberNinja99">
+        </div>
+        
+        <div class="form-group">
+            <label for="password">Password</label>
+            <input type="password" id="password" name="password" required autocomplete="current-password" placeholder="••••••••">
+        </div>
+        
+        <button type="submit" class="btn btn-primary btn-block" style="padding: 1rem; margin-top: 1rem; font-size: 1.1rem;">Authenticate</button>
+        
+        <div style="margin-top: 1rem; text-align: center;">
+            <span class="form-text mt-2 d-block">
+                <a href="{{ url_for('forgot_password') }}">Forgot Password?</a>
+            </span>
+            <span class="form-text mt-2 d-block">
+                Don't have an account? <a href="{{ url_for('register') }}">Register here</a>
+            </span>
+        </div>
+    </form>
+</div>
+{% endblock %}

@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Dashboard{% endblock %}
+
+{% block content %}
+<div class="dashboard-container" style="max-width: 900px; margin: 2rem auto; padding: 2rem; background: rgba(0, 5, 16, 0.8); border: 1px solid #00ffcc; border-radius: 10px; box-shadow: 0 0 15px rgba(0, 255, 204, 0.2);">
+    
+    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #003366; padding-bottom: 1rem; margin-bottom: 1.5rem;">
+        <h2><span style="color: #00ffcc;">[ADMIN]</span> Control Unit</h2>
+        <div>
+            <a href="{{ url_for('dashboard') }}" class="btn btn-secondary" style="margin-right: 10px;">User Dashboard</a>
+            <a href="{{ url_for('logout') }}" class="btn btn-danger">Terminate Session</a>
+        </div>
+    </div>
+
+    <!-- Users Table -->
+    <div style="background: rgba(0, 0, 0, 0.5); padding: 1.5rem; border-radius: 8px; border: 1px solid #333; margin-bottom: 2rem;">
+        <h3 style="color: #ffcc00; margin-top: 0;">Registered Operatives</h3>
+        <table style="width: 100%; border-collapse: collapse; margin-top: 1rem; text-align: left;">
+            <thead>
+                <tr style="border-bottom: 1px solid #00ffcc; color: #aaa;">
+                    <th style="padding: 10px;">ID</th>
+                    <th style="padding: 10px;">Username</th>
+                    <th style="padding: 10px;">Email</th>
+                    <th style="padding: 10px;">Role</th>
+                    <th style="padding: 10px;">Locked Until</th>
+                    <th style="padding: 10px;">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for user in users %}
+                <tr style="border-bottom: 1px solid #333;">
+                    <td style="padding: 10px;">{{ user.id }}</td>
+                    <td style="padding: 10px; color: #00ffcc;">{{ user.username }}</td>
+                    <td style="padding: 10px;">{{ user.email }}</td>
+                    <td style="padding: 10px;">
+                        {% if user.role == 'Admin' %}
+                            <span style="color: #ff4d4d; font-weight: bold;">[ADMIN]</span>
+                        {% else %}
+                            <span style="color: #ccc;">User</span>
+                        {% endif %}
+                    </td>
+                    <td style="padding: 10px; color: #ff6666;">
+                        {{ user.locked_until if user.locked_until else 'Active' }}
+                    </td>
+                    <td style="padding: 10px;">
+                        {% if user.role != 'Admin' %}
+                        <form action="{{ url_for('delete_user', id=user.id) }}" method="POST" onsubmit="return confirm('Eradicate operative {{ user.username }}?');">
+                            <button type="submit" style="background: #ff4d4d; color: #fff; border: none; padding: 5px 10px; border-radius: 3px; cursor: pointer;">Delete</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Login Activity -->
+    <div style="background: rgba(0, 0, 0, 0.5); padding: 1.5rem; border-radius: 8px; border: 1px solid #333;">
+        <h3 style="color: #ffcc00; margin-top: 0;">Global Access Logs (Recent)</h3>
+        <table style="width: 100%; border-collapse: collapse; margin-top: 1rem; text-align: left; font-size: 0.9rem;">
+            <thead>
+                <tr style="border-bottom: 1px solid #00ffcc; color: #aaa;">
+                    <th style="padding: 8px;">Timestamp</th>
+                    <th style="padding: 8px;">Operative</th>
+                    <th style="padding: 8px;">IP Address</th>
+                    <th style="padding: 8px;">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for act in activities %}
+                <tr style="border-bottom: 1px solid #111;">
+                    <td style="padding: 8px; color: #888;">{{ act.login_time }}</td>
+                    <td style="padding: 8px; color: #00ffcc;">{{ act.username }}</td>
+                    <td style="padding: 8px;">{{ act.ip_address }}</td>
+                    <td style="padding: 8px;">
+                        {% if 'Success' in act.status %}
+                            <span style="color: #00ffcc;">{{ act.status }}</span>
+                        {% else %}
+                            <span style="color: #ff4d4d;">{{ act.status }}</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+</div>
+{% endblock %}
