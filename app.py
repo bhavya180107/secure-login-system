@@ -1,4 +1,5 @@
 import os
+import psycopg2
 import secrets
 from datetime import datetime, timedelta
 from functools import wraps
@@ -28,7 +29,7 @@ def log_activity(user_id, status):
     conn = get_db_connection()
     cursor = conn.cursor()
     ip_address = request.remote_addr
-    cursor.execute('INSERT INTO login_activity (user_id, ip_address, status) VALUES (?, ?, ?)',
+    cursor.execute('INSERT INTO login_activity (user_id, ip_address, status) VALUES (%s, %s, %s)',
                    (user_id, ip_address, status))
     conn.commit()
     conn.close()
@@ -60,12 +61,12 @@ def register():
 
         try:
             # Using parameterized query to prevent SQL injection
-            cursor.execute('INSERT INTO users (username, email, password_hash, role) VALUES (?, ?, ?, ?)',
+            cursor.execute('INSERT INTO users (username, email, password_hash, role) VALUES (%s, %s, %s, %s)',
                            (username, email, password_hash, role))
             conn.commit()
             flash('Registration successful! Please log in.', 'success')
             return redirect(url_for('login'))
-        except conn.IntegrityError:
+        except psycopg2.IntegrityError:
             flash('Username or Email already exists.', 'danger')
             return redirect(url_for('register'))
         finally:
@@ -83,7 +84,7 @@ def login():
         cursor = conn.cursor()
         
         # Using parameterized query to prevent SQL injection
-        cursor.execute('SELECT * FROM users WHERE username = ?', (username,))
+        cursor.execute('SELECT * FROM users WHERE username = %s', (username,))
         user = cursor.fetchone()
 
         if not user:
@@ -95,7 +96,12 @@ def login():
 
         # Check Brute Force Lockout
         if user['locked_until']:
-            locked_until = datetime.strptime(user['locked_until'], '%Y-%m-%d %H:%M:%S.%f')
+            locked_until = user['locked_until']
+            if isinstance(locked_until, str):
+                try:
+                    locked_until = datetime.strptime(locked_until, '%Y-%m-%d %H:%M:%S.%f')
+                except ValueError:
+                    locked_until = datetime.strptime(locked_until, '%Y-%m-%d %H:%M:%S')
             if datetime.now() < locked_until:
                 conn.close()
                 flash('Account is temporarily locked due to multiple failed login attempts. Try again later.', 'danger')
@@ -104,7 +110,7 @@ def login():
         # Check Password
         if bcrypt.check_password_hash(user['password_hash'], password):
             # Successful Login - Reset brute force counters
-            cursor.execute('UPDATE users SET failed_login_attempts = 0, locked_until = NULL WHERE id = ?', (user_id,))
+            cursor.execute('UPDATE users SET failed_login_attempts = 0, locked_until = NULL WHERE id = %s', (user_id,))
             conn.commit()
             
             # Setup Session
@@ -121,13 +127,13 @@ def login():
             attempts = user['failed_login_attempts'] + 1
             if attempts >= 5:
                 lockout_time = datetime.now() + timedelta(minutes=15)
-                cursor.execute('UPDATE users SET failed_login_attempts = ?, locked_until = ? WHERE id = ?', 
+                cursor.execute('UPDATE users SET failed_login_attempts = %s, locked_until = %s WHERE id = %s', 
                                (attempts, lockout_time, user_id))
                 conn.commit()
                 log_activity(user_id, 'Failed - Locked Out')
                 flash('Too many failed attempts. Account locked for 15 minutes.', 'danger')
             else:
-                cursor.execute('UPDATE users SET failed_login_attempts = ? WHERE id = ?', (attempts, user_id))
+                cursor.execute('UPDATE users SET failed_login_attempts = %s WHERE id = %s', (attempts, user_id))
                 conn.commit()
                 log_activity(user_id, 'Failed')
                 flash(f'Invalid username or password. Attempt {attempts} of 5.', 'danger')
@@ -142,7 +148,7 @@ def forgot_password():
         email = request.form['email']
         conn = get_db_connection()
         cursor = conn.cursor()
-        cursor.execute('SELECT id FROM users WHERE email = ?', (email,))
+        cursor.execute('SELECT id FROM users WHERE email = %s', (email,))
         user = cursor.fetchone()
         
         if user:
@@ -150,7 +156,7 @@ def forgot_password():
             token = secrets.token_urlsafe(32)
             expiry = datetime.now() + timedelta(hours=1)
             
-            cursor.execute('UPDATE users SET reset_token = ?, reset_token_expiry = ? WHERE id = ?',
+            cursor.execute('UPDATE users SET reset_token = %s, reset_token_expiry = %s WHERE id = %s',
                            (token, expiry, user['id']))
             conn.commit()
             
@@ -172,7 +178,7 @@ def forgot_password():
 def reset_password(token):
     conn = get_db_connection()
     cursor = conn.cursor()
-    cursor.execute('SELECT id, reset_token_expiry FROM users WHERE reset_token = ?', (token,))
+    cursor.execute('SELECT id, reset_token_expiry FROM users WHERE reset_token = %s', (token,))
     user = cursor.fetchone()
     
     if not user:
@@ -180,7 +186,12 @@ def reset_password(token):
         flash('Invalid or expired reset token.', 'danger')
         return redirect(url_for('forgot_password'))
         
-    expiry = datetime.strptime(user['reset_token_expiry'], '%Y-%m-%d %H:%M:%S.%f')
+    expiry = user['reset_token_expiry']
+    if isinstance(expiry, str):
+        try:
+            expiry = datetime.strptime(expiry, '%Y-%m-%d %H:%M:%S.%f')
+        except ValueError:
+            expiry = datetime.strptime(expiry, '%Y-%m-%d %H:%M:%S')
     if datetime.now() > expiry:
         conn.close()
         flash('Reset token has expired.', 'danger')
@@ -190,7 +201,7 @@ def reset_password(token):
         password = request.form['password']
         password_hash = bcrypt.generate_password_hash(password).decode('utf-8')
         
-        cursor.execute('UPDATE users SET password_hash = ?, reset_token = NULL, reset_token_expiry = NULL WHERE id = ?',
+        cursor.execute('UPDATE users SET password_hash = %s, reset_token = NULL, reset_token_expiry = NULL WHERE id = %s',
                        (password_hash, user['id']))
         conn.commit()
         conn.close()
@@ -209,7 +220,7 @@ def dashboard():
     
     conn = get_db_connection()
     cursor = conn.cursor()
-    cursor.execute('SELECT login_time, ip_address, status FROM login_activity WHERE user_id = ? ORDER BY login_time DESC LIMIT 5', 
+    cursor.execute('SELECT login_time, ip_address, status FROM login_activity WHERE user_id = %s ORDER BY login_time DESC LIMIT 5', 
                    (session['user_id'],))
     activities = cursor.fetchall()
     
@@ -252,8 +263,8 @@ def delete_user(id):
         
     conn = get_db_connection()
     cursor = conn.cursor()
-    cursor.execute('DELETE FROM users WHERE id = ?', (id,))
-    cursor.execute('DELETE FROM login_activity WHERE user_id = ?', (id,))
+    cursor.execute('DELETE FROM users WHERE id = %s', (id,))
+    cursor.execute('DELETE FROM login_activity WHERE user_id = %s', (id,))
     conn.commit()
     conn.close()
     
